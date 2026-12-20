@@ -6,10 +6,41 @@ Root agent "Blogger" delegates to two loop agents:
 """
 
 import datetime
+import os
 
 from google.adk.agents import Agent, LlmAgent
 from google.adk.agents.loop_agent import LoopAgent
 from google.adk.tools import agent_tool
+
+
+def _resolve_model():
+    """Return a Google ADK model string or LiteLlm wrapper for local OpenAI-compatible endpoints.
+
+    Defaults to 'gemini-2.0-flash' when LITELLM_API_BASE / OPENAI_API_BASE is unset.
+    Example for local $0-spend inference via LiteLLM or oMLX:
+      export ARCHIVE_BLOGGER_MODEL="openai/tg/inkling-2-mini"
+      export LITELLM_API_BASE="http://192.168.0.142:4000/v1"
+      export LITELLM_API_KEY="your-local-litellm-key"
+    """
+    model_name = os.getenv("ARCHIVE_BLOGGER_MODEL", "gemini-2.0-flash").strip()
+    api_base = (os.getenv("LITELLM_API_BASE") or os.getenv("OPENAI_API_BASE") or "").strip()
+    api_key = (os.getenv("LITELLM_API_KEY") or os.getenv("OPENAI_API_KEY") or "").strip()
+
+    if api_base or model_name.startswith(("openai/", "litellm/")):
+        from google.adk.models.lite_llm import LiteLlm
+
+        if not model_name.startswith(("openai/", "litellm/")):
+            model_name = f"openai/{model_name}"
+        kwargs = {"model": model_name}
+        if api_base:
+            kwargs["api_base"] = api_base
+        if api_key:
+            kwargs["api_key"] = api_key
+        return LiteLlm(**kwargs)
+    return model_name
+
+
+MODEL = _resolve_model()
 
 # ---------------------------------------------------------------------------
 # Leaf agents
@@ -17,7 +48,7 @@ from google.adk.tools import agent_tool
 
 blog_planner = LlmAgent(
     name="BlogPlanner",
-    model="gemini-2.0-flash",
+    model=MODEL,
     description="Creates a practical skimmable outline in Markdown.",
     instruction=(
         "You are a technical content strategist. Produce a clear Markdown "
@@ -30,7 +61,7 @@ blog_planner = LlmAgent(
 
 outline_validator = LlmAgent(
     name="OutlineValidationChecker",
-    model="gemini-2.0-flash",
+    model=MODEL,
     description="Validates that the outline is usable.",
     instruction=(
         "Check the outline in state 'blog_outline'. If it has a title, "
@@ -42,7 +73,7 @@ outline_validator = LlmAgent(
 
 blog_writer = LlmAgent(
     name="BlogWriter",
-    model="gemini-2.0-flash",
+    model=MODEL,
     description="Writes a technical blog post from the outline.",
     instruction=(
         "Write a complete Markdown article from the outline in "
@@ -61,7 +92,7 @@ blog_writer = LlmAgent(
 
 post_validator = LlmAgent(
     name="BlogPostValidationChecker",
-    model="gemini-2.0-flash",
+    model=MODEL,
     description="Validates the final post.",
     instruction=(
         "Check 'blog_post' for: intro, clear sections matching the "
@@ -103,7 +134,7 @@ writer_tool = agent_tool.AgentTool(agent=robust_blog_writer)
 
 root_agent = Agent(
     name="Blogger",
-    model="gemini-2.0-flash",
+    model=MODEL,
     description="Minimal multi-agent blogger that plans and writes.",
     instruction=f"""If the user gives a topic:
 1) Call the planner tool to generate the outline.

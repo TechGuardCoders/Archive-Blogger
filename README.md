@@ -75,7 +75,9 @@ pip install -r requirements.txt
 
 ### 3. Configure a model key
 
-The agents run on any model the Google ADK supports. Export a key for your provider:
+The agents default to `gemini-2.0-flash`, or can run locally at zero cloud spend through any OpenAI compatible LiteLLM gateway or local oMLX server.
+
+#### Option A: Google Gemini (default)
 
 **Linux / macOS:**
 
@@ -89,7 +91,15 @@ export GOOGLE_API_KEY=your_key_here
 $env:GOOGLE_API_KEY = "your_key_here"
 ```
 
-(Or set `model=` in `archive_blogger/agent.py` to any provider string your ADK install supports, e.g. an Anthropic or OpenAI model via a compatible integration.)
+#### Option B: Local LiteLLM / Inkling-2-Mini (zero cloud spend)
+
+```bash
+export ARCHIVE_BLOGGER_MODEL="openai/tg/inkling-2-mini"
+export LITELLM_API_BASE="http://192.168.0.142:4000/v1"
+export LITELLM_API_KEY="your_local_litellm_key"
+```
+
+You can also target a local oMLX server directly (`http://127.0.0.1:8432/v1` with `ARCHIVE_BLOGGER_MODEL="openai/inkling-2-mini"`).
 
 ### 4. Run
 
